@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>臺中榮總健康管理中心 — 儀錶板</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#121933; --panel2:#1a2247; --line:#243066;
+    --text:#e6ecff; --dim:#8c97c2; --accent:#22d3ee; --accent2:#a78bfa;
+    --ok:#22c55e; --warn:#facc15; --bad:#ef4444; --info:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","Segoe UI",sans-serif;background:radial-gradient(1200px 600px at 10% -10%,#1b2658 0%,transparent 60%),radial-gradient(1000px 500px at 110% 10%,#2a1450 0%,transparent 60%),var(--bg);color:var(--text);min-height:100vh}
+  header{display:flex;justify-content:space-between;align-items:center;padding:18px 28px;border-bottom:1px solid var(--line);background:rgba(11,16,32,.7);backdrop-filter:blur(8px);position:sticky;top:0;z-index:10}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-weight:800;color:#0b1020}
+  .brand h1{font-size:18px;margin:0;letter-spacing:.5px}
+  .brand .sub{font-size:12px;color:var(--dim)}
+  nav{display:flex;gap:6px}
+  nav a{padding:8px 16px;border-radius:10px;color:var(--dim);text-decoration:none;font-size:14px;font-weight:500;transition:.2s}
+  nav a:hover{color:var(--text);background:var(--panel)}
+  nav a.active{color:#0b1020;background:linear-gradient(135deg,var(--accent),var(--accent2));font-weight:700}
+  .user{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
+  .avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#fb7185,#f59e0b);display:grid;place-items:center;font-weight:700;color:#0b1020}
+
+  main{padding:24px 28px;max-width:1600px;margin:0 auto}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+  .kpi{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;padding:18px 20px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;inset:0;background:radial-gradient(120px 80px at 100% 0%,rgba(34,211,238,.15),transparent);pointer-events:none}
+  .kpi .label{font-size:13px;color:var(--dim);margin-bottom:6px}
+  .kpi .val{font-size:32px;font-weight:800;letter-spacing:-1px}
+  .kpi .val small{font-size:14px;color:var(--dim);font-weight:500;margin-left:6px}
+  .kpi .trend{font-size:12px;margin-top:6px;display:flex;gap:8px;align-items:center}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+  .pill.ok{background:rgba(34,197,94,.15);color:#86efac}
+  .pill.warn{background:rgba(250,204,21,.15);color:#fde047}
+  .pill.bad{background:rgba(239,68,68,.15);color:#fca5a5}
+  .pill.info{background:rgba(56,189,248,.15);color:#7dd3fc}
+
+  .grid-main{display:grid;grid-template-columns:1fr;gap:20px}
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;padding:20px}
+  .panel h2{margin:0 0 14px;font-size:15px;display:flex;align-items:center;justify-content:space-between}
+  .panel h2 .legend{display:flex;gap:14px;font-size:12px;color:var(--dim);font-weight:400}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+  /* 房間示意圖 */
+  .rooms{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .bed{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;transition:.2s;cursor:pointer;min-height:130px;display:flex;flex-direction:column}
+  .bed:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 8px 24px rgba(34,211,238,.15)}
+  .bed .bedno{font-size:12px;color:var(--dim);letter-spacing:1px;font-weight:600}
+  .bed .name{font-size:20px;font-weight:800;margin:2px 0 8px;letter-spacing:.5px}
+  .bed .meta{font-size:12px;color:var(--dim)}
+  .bed .now{font-size:13px;color:#e6ecff;font-weight:600;background:rgba(255,255,255,.06);border:1px solid var(--line);padding:5px 10px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;align-self:flex-start}
+  .bed .now::before{content:"►";font-size:9px;color:var(--dim)}
+  .bed .done{font-size:12px;color:#cbd5e1;margin-top:8px;font-weight:600}
+  .bed .next{font-size:11px;color:var(--dim);margin-top:2px}
+  .bed .pbar{height:5px;background:rgba(148,163,184,.2);border-radius:999px;margin-top:6px;overflow:hidden}
+  .bed .pbar > div{height:100%;background:rgba(230,236,255,.55);border-radius:999px}
+  .bed .seq{display:none}
+
+  /* 床位 Modal */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);z-index:100;display:none;align-items:center;justify-content:center;padding:24px}
+  .modal-backdrop.show{display:flex}
+  .modal{background:linear-gradient(180deg,#121933,#1a2247);border:1px solid var(--line);border-radius:18px;max-width:680px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+  .modal-head{padding:20px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:0;background:linear-gradient(180deg,#121933,#1a2247);border-radius:18px 18px 0 0;z-index:1}
+  .modal-head h3{margin:0;font-size:20px}
+  .modal-head .sub{font-size:12px;color:var(--dim);margin-top:4px}
+  .close-btn{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px;font-family:inherit}
+  .close-btn:hover{background:rgba(239,68,68,.2);border-color:#ef4444}
+  .modal-body{padding:20px 24px}
+  .info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+  .info-grid .item{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .info-grid .item .k{font-size:11px;color:var(--dim);margin-bottom:3px}
+  .info-grid .item .v{font-size:14px;font-weight:600}
+  .exam-timeline{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .exam-timeline .e{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.02);border-left:3px solid var(--line)}
+  .exam-timeline .e.done{border-left-color:#22c55e}
+  .exam-timeline .e.doing{border-left-color:#facc15;background:rgba(250,204,21,.06)}
+  .exam-timeline .e.pending{border-left-color:#475569;opacity:.6}
+  .exam-timeline .e.bad{border-left-color:#ef4444;background:rgba(239,68,68,.06)}
+  .exam-timeline .e .lbl{flex:1;font-size:13px;font-weight:600}
+  .exam-timeline .e .ti{font-size:12px;color:var(--dim);font-family:"SF Mono",monospace}
+  .exam-timeline .e .tag{font-size:11px;padding:2px 8px;border-radius:999px}
+  .modal-section{margin-top:16px}
+  .modal-section h4{font-size:13px;color:var(--dim);margin:0 0 8px;font-weight:500;letter-spacing:.5px}
+  .notes{background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.25);border-radius:10px;padding:10px 12px;font-size:13px;color:#7dd3fc}
+  .bed .status{position:absolute;top:12px;right:12px;width:10px;height:10px;border-radius:50%}
+  .bed.s-ok .status{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .bed.s-warn .status{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+  .bed.s-bad .status{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+  .bed.s-empty{opacity:.45}
+  .bed.s-empty .status{display:none}
+  .bed.s-empty .name{color:var(--dim)}
+  .bed.s-clean{background:rgba(255,255,255,.03);border-color:var(--line)}
+  .bed.s-clean .status{display:none}
+  .bed.s-sent .status{background:transparent;border:1.5px solid #94a3b8;box-shadow:none;width:11px;height:11px}
+
+  /* 尿管分佈 */
+  .urine-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}
+  .urine-card{padding:18px;border-radius:14px;border:1px solid var(--line);text-align:center;position:relative}
+  .urine-card .num{font-size:38px;font-weight:800;letter-spacing:-1px}
+  .urine-card .desc{font-size:12px;color:var(--dim);margin-top:4px}
+  .uc-ok{background:linear-gradient(180deg,rgba(34,197,94,.18),rgba(34,197,94,.05));border-color:rgba(34,197,94,.4)}
+  .uc-warn{background:linear-gradient(180deg,rgba(250,204,21,.18),rgba(250,204,21,.05));border-color:rgba(250,204,21,.4)}
+  .uc-bad{background:linear-gradient(180deg,rgba(239,68,68,.18),rgba(239,68,68,.05));border-color:rgba(239,68,68,.4)}
+  .uc-ok .num{color:#86efac}
+  .uc-warn .num{color:#fde047}
+  .uc-bad .num{color:#fca5a5}
+  .uc-info{background:linear-gradient(180deg,rgba(56,189,248,.18),rgba(56,189,248,.05));border-color:rgba(56,189,248,.4)}
+  .uc-info .num{color:#7dd3fc}
+
+  /* 表格 */
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:500;font-size:12px;letter-spacing:.5px;background:rgba(255,255,255,.02)}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  td.code{font-family:"SF Mono",monospace;color:var(--accent)}
+
+  /* 分頁 */
+  .tabs{display:flex;gap:4px;background:var(--panel);padding:6px;border-radius:12px;margin-bottom:18px;width:fit-content;border:1px solid var(--line)}
+  .tabs button{background:transparent;border:0;color:var(--dim);padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit}
+  .tabs button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0b1020;font-weight:700}
+
+  .tab-page{display:none}
+  .tab-page.active{display:block}
+
+  /* 平面地圖 */
+  .floorplan-wrap{background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .floorplan{width:100%;height:auto;display:block;font-family:"Noto Sans TC",sans-serif}
+  .bed-marker rect{fill:rgba(255,255,255,.04);stroke:var(--line);stroke-width:1.5;transition:.2s;cursor:pointer}
+  .bed-marker:hover rect{stroke:var(--accent);stroke-width:2}
+  .bed-marker .bn{fill:#8c97c2;font-size:11px}
+  .bed-marker .nm{fill:#e6ecff;font-size:15px;font-weight:700}
+  .bed-marker .st{fill:#94a3b8;font-size:10px}
+  .bed-marker[data-status="ok"] rect{fill:rgba(34,197,94,.10);stroke:rgba(34,197,94,.5)}
+  .bed-marker[data-status="ok"] .led{fill:#22c55e;filter:drop-shadow(0 0 4px #22c55e)}
+  .bed-marker[data-status="warn"] rect{fill:rgba(250,204,21,.10);stroke:rgba(250,204,21,.5)}
+  .bed-marker[data-status="warn"] .led{fill:#facc15;filter:drop-shadow(0 0 4px #facc15)}
+  .bed-marker[data-status="bad"] rect{fill:rgba(239,68,68,.12);stroke:rgba(239,68,68,.6);animation:pulse 1.5s ease-in-out infinite}
+  .bed-marker[data-status="bad"] .led{fill:#ef4444;filter:drop-shadow(0 0 6px #ef4444)}
+  .bed-marker[data-status="empty"] rect{fill:rgba(255,255,255,.02);stroke-dasharray:4 3;opacity:.55}
+  .bed-marker[data-status="empty"] .led{fill:#475569}
+  .bed-marker[data-status="empty"] .nm{fill:#64748b}
+  .bed-marker[data-status="info"] rect{fill:rgba(56,189,248,.10);stroke:rgba(56,189,248,.5)}
+  .bed-marker[data-status="info"] .led{fill:#38bdf8;filter:drop-shadow(0 0 4px #38bdf8)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+  .progress{height:6px;background:rgba(255,255,255,.06);border-radius:999px;overflow:hidden;margin-top:8px}
+  .progress > div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:999px}
+
+  /* 檢查狀態 cell */
+  .cell{display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;border-radius:6px;font-weight:700;font-size:13px}
+  .cell.ok{background:rgba(34,197,94,.2);color:#86efac}
+  .cell.warn{background:rgba(250,204,21,.2);color:#fde047}
+  .cell.bad{background:rgba(239,68,68,.2);color:#fca5a5}
+  .cell.empty{background:rgba(148,163,184,.12);color:#64748b}
+  .cell.muted{background:transparent;color:#475569}
+  .exam-table td{vertical-align:middle}
+  .exam-table th:nth-child(n+3):nth-child(-n+15),
+  .exam-table td:nth-child(n+3):nth-child(-n+15){text-align:center;padding:8px 4px}
+  .exam-table .cell{width:22px;height:22px;line-height:22px;font-size:12px}
+
+  .timeline{display:flex;gap:6px;align-items:center;font-size:11px}
+  .ts{padding:3px 8px;border-radius:6px;background:rgba(34,211,238,.12);color:#7dd3fc;font-family:"SF Mono",monospace}
+  .ts.done{background:rgba(34,197,94,.15);color:#86efac}
+  .ts.pending{background:rgba(148,163,184,.15);color:#94a3b8}
+
+  @media (max-width:760px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid-main{grid-template-columns:1fr}
+    .rooms{grid-template-columns:repeat(2,1fr)}
+  }
+  main{padding:18px}
+  .kpi .val{font-size:26px}
+  .kpi{padding:14px 16px}
+  header{padding:14px 20px}
+  .brand h1{font-size:24px}
+  nav a{padding:6px 12px;font-size:13px}
+  table{font-size:12px}
+  th,td{padding:8px 10px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div>
+      <h1>臺中榮總 健康管理中心</h1>
+    </div>
+  </div>
+  <nav>
+    <a class="active" href="#" onclick="goTab('dashboard',event)">儀錶板</a>
+    <a href="#" onclick="goTab('urine',event)">尿管分佈</a>
+    <a href="#" onclick="goTab('exam',event)">檢查</a>
+    <a href="#" onclick="goTab('report',event)">醫師講解報告</a>
+    <a href="#" onclick="goTab('list',event)">本日健檢名單</a>
+  </nav>
+  <div class="user">
+    2026-05-27 週三 · 08:42
+    <div class="avatar">護</div>
+  </div>
+</header>
+
+<main>
+
+<!-- 儀錶板 -->
+<section class="tab-page active" id="tab-dashboard">
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="label">今日健檢報到總人數</div>
+      <div class="val">23<small>/ 24 預約</small></div>
+    </div>
+    <div class="kpi">
+      <div class="label">待收尿管總數</div>
+      <div class="val">9<small> 支</small></div>
+      <div class="trend"><span class="pill warn">含 2 支超時未收</span></div>
+    </div>
+    <div class="kpi">
+      <div class="label">實收尿管總數</div>
+      <div class="val">9<small> 支</small></div>
+      <div class="progress" style="margin-top:14px"><div style="width:50%"></div></div>
+    </div>
+    <div class="kpi">
+      <div class="label">在房間 / 空床</div>
+      <div class="val">18<small> / 6</small></div>
+    </div>
+  </div>
+
+  <div class="grid-main">
+    <div class="panel">
+      <h2>
+        床位即時狀態
+        <span class="legend">
+          <span style="font-size:11px;color:var(--dim);margin-right:6px">尿管燈號:</span>
+          <span><span class="dot" style="background:var(--ok)"></span>已採檢</span>
+          <span><span class="dot" style="background:var(--warn)"></span>待收</span>
+          <span><span class="dot" style="background:var(--bad)"></span>超時</span>
+          <span><span class="dot" style="background:transparent;border:1.5px solid #94a3b8;width:8px;height:8px"></span>已送檢</span>
+        </span>
+      </h2>
+      <div class="rooms" style="grid-template-columns:repeat(6,1fr)">
+        <div class="bed s-ok"><div class="status"></div><div class="bedno">床 01</div><div class="name">陳○華</div>
+          <div class="now">超音波</div>
+          <div class="done">完成 5/8 · 下一: MRI</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-warn"><div class="status"></div><div class="bedno">床 02</div><div class="name">林○美</div>
+          <div class="now">X光</div>
+          <div class="done">完成 3/7 · 下一: 心電圖</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-bad"><div class="status"></div><div class="bedno">床 03</div><div class="name">王○強</div>
+          <div class="now">心電圖</div>
+          <div class="done">完成 4/9 · 超時 35 分</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="b"></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-sent"><div class="status"></div><div class="bedno">床 04</div><div class="name">張○芳</div>
+          <div class="now">已全部完成</div>
+          <div class="done">完成 7/7 · 待講解</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span></div>
+        </div>
+        <div class="bed s-empty"><div class="status"></div><div class="bedno">床 05</div><div class="name">— 空 —</div><div class="meta">下一位 09:00 劉○仁</div></div>
+        <div class="bed s-warn"><div class="status"></div><div class="bedno">床 06</div><div class="name">李○德</div>
+          <div class="now">心電圖</div>
+          <div class="done">完成 2/7 · 下一: 抽血</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-ok"><div class="status"></div><div class="bedno">床 07</div><div class="name">黃○雯</div>
+          <div class="now">胃鏡</div>
+          <div class="done">完成 7/9 · 下一: 腸鏡</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span></div>
+        </div>
+        <div class="bed s-warn"><div class="status"></div><div class="bedno">床 08</div><div class="name">吳○翰</div>
+          <div class="now">抽血</div>
+          <div class="done">完成 0/7 · 剛報到</div>
+          <div class="seq"><span class="c"></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-ok"><div class="status"></div><div class="bedno">床 09</div><div class="name">蔡○玲</div>
+          <div class="now">CT</div>
+          <div class="done">完成 5/8 · 下一: 超音波</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-clean"><div class="status"></div><div class="bedno">床 10</div><div class="name">待清床</div><div class="meta">前位 08:50 離開</div></div>
+        <div class="bed s-warn"><div class="status"></div><div class="bedno">床 11</div><div class="name">周○宏</div>
+          <div class="now">心電圖</div>
+          <div class="done">完成 1/7 · 下一: X光</div>
+          <div class="seq"><span class="d"></span><span class="c"></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-empty"><div class="status"></div><div class="bedno">床 12</div><div class="name">— 空 —</div><div class="meta">下一位 09:15 鄭○華</div></div>
+        <div class="bed s-ok"><div class="status"></div><div class="bedno">床 13</div><div class="name">許○芬</div>
+          <div class="now">超音波</div>
+          <div class="done">完成 4/8 · 下一: 心電圖</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-warn"><div class="status"></div><div class="bedno">床 14</div><div class="name">楊○宏</div>
+          <div class="now">X光</div>
+          <div class="done">完成 2/7 · 下一: 超音波</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-sent"><div class="status"></div><div class="bedno">床 15</div><div class="name">劉○仁</div>
+          <div class="now">已全部完成</div>
+          <div class="done">完成 8/8 · 待講解</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span></div>
+        </div>
+        <div class="bed s-warn"><div class="status"></div><div class="bedno">床 16</div><div class="name">鄭○華</div>
+          <div class="now">心電圖</div>
+          <div class="done">完成 3/9 · 下一: 抽血</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-empty"><div class="status"></div><div class="bedno">床 17</div><div class="name">— 空 —</div><div class="meta">下一位 09:30 廖○芬</div></div>
+        <div class="bed s-ok"><div class="status"></div><div class="bedno">床 18</div><div class="name">郭○倫</div>
+          <div class="now">MRI</div>
+          <div class="done">完成 6/9 · 下一: 骨密</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-clean"><div class="status"></div><div class="bedno">床 19</div><div class="name">待清床</div><div class="meta">前位 08:55 離開</div></div>
+        <div class="bed s-bad"><div class="status"></div><div class="bedno">床 20</div><div class="name">趙○霖</div>
+          <div class="now">超音波 (待)</div>
+          <div class="done">完成 3/8 · 超時 22 分</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="b"></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-warn"><div class="status"></div><div class="bedno">床 21</div><div class="name">何○晴</div>
+          <div class="now">抽血</div>
+          <div class="done">完成 1/7 · 下一: 尿液</div>
+          <div class="seq"><span class="d"></span><span class="c"></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="bed s-ok"><div class="status"></div><div class="bedno">床 22</div><div class="name">高○清</div>
+          <div class="now">眼科</div>
+          <div class="done">完成 6/8 · 下一: 聽力</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span></div>
+        </div>
+        <div class="bed s-empty"><div class="status"></div><div class="bedno">床 23</div><div class="name">— 空 —</div><div class="meta">下一位 09:45 江○翔</div></div>
+        <div class="bed s-sent"><div class="status"></div><div class="bedno">床 24</div><div class="name">江○翔</div>
+          <div class="now">肺功能</div>
+          <div class="done">完成 5/9 · 下一: 眼科</div>
+          <div class="seq"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="c"></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- 尿管分佈 -->
+<section class="tab-page" id="tab-urine">
+  <div class="panel">
+    <h2>
+      尿管分佈圖
+      <span class="legend">
+        <span><span class="dot" style="background:var(--info)"></span>已送檢</span>
+        <span><span class="dot" style="background:var(--ok)"></span>已採檢</span>
+        <span><span class="dot" style="background:var(--warn)"></span>待收</span>
+        <span><span class="dot" style="background:var(--bad)"></span>超時</span>
+        <span><span class="dot" style="background:#475569"></span>空床</span>
+      </span>
+    </h2>
+
+    <div class="floorplan-wrap">
+      <svg class="floorplan" viewBox="0 0 900 720" xmlns="http://www.w3.org/2000/svg">
+        <!-- 外牆 -->
+        <rect x="10" y="10" width="880" height="700" rx="14" fill="rgba(255,255,255,0.02)" stroke="#243066" stroke-width="2"/>
+
+        <!-- 護理站 -->
+        <rect x="380" y="40" width="140" height="80" rx="8" fill="rgba(34,211,238,0.1)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="450" y="75" text-anchor="middle" fill="#22d3ee" font-size="13" font-weight="700" font-family="Noto Sans TC">護理站</text>
+        <text x="450" y="95" text-anchor="middle" fill="#7dd3fc" font-size="11" font-family="Noto Sans TC">尿管收檢櫃台</text>
+
+        <!-- 採檢室 (左上) -->
+        <rect x="40" y="40" width="110" height="80" rx="8" fill="rgba(255,255,255,0.03)" stroke="#243066"/>
+        <text x="95" y="78" text-anchor="middle" fill="#8c97c2" font-size="12" font-family="Noto Sans TC">採檢室</text>
+        <text x="95" y="96" text-anchor="middle" fill="#64748b" font-size="10" font-family="Noto Sans TC">廁所 × 2</text>
+
+        <!-- 候診區 (右上) -->
+        <rect x="750" y="40" width="110" height="80" rx="8" fill="rgba(255,255,255,0.03)" stroke="#243066"/>
+        <text x="805" y="78" text-anchor="middle" fill="#8c97c2" font-size="12" font-family="Noto Sans TC">候診區</text>
+
+        <!-- 上排床 01-06 -->
+        <g class="bed-marker" data-status="ok"><rect x="50" y="135" width="110" height="68" rx="8"/><text class="bn" x="60" y="153">床 01</text><text class="nm" x="60" y="173">陳○華</text><text class="st" x="60" y="190">✓ 07:45</text><circle class="led" cx="145" cy="148" r="6"/></g>
+        <g class="bed-marker" data-status="warn"><rect x="175" y="135" width="110" height="68" rx="8"/><text class="bn" x="185" y="153">床 02</text><text class="nm" x="185" y="173">林○美</text><text class="st" x="185" y="190">待收</text><circle class="led" cx="270" cy="148" r="6"/></g>
+        <g class="bed-marker" data-status="bad"><rect x="300" y="135" width="110" height="68" rx="8"/><text class="bn" x="310" y="153">床 03</text><text class="nm" x="310" y="173">王○強</text><text class="st" x="310" y="190">超時 35 分</text><circle class="led" cx="395" cy="148" r="6"/></g>
+        <g class="bed-marker" data-status="info"><rect x="490" y="135" width="110" height="68" rx="8"/><text class="bn" x="500" y="153">床 04</text><text class="nm" x="500" y="173">張○芳</text><text class="st" x="500" y="190">已送檢 08:00</text><circle class="led" cx="585" cy="148" r="6"/></g>
+        <g class="bed-marker" data-status="empty"><rect x="615" y="135" width="110" height="68" rx="8"/><text class="bn" x="625" y="153">床 05</text><text class="nm" x="625" y="173">— 空 —</text><text class="st" x="625" y="190">下一位 09:00</text><circle class="led" cx="710" cy="148" r="6"/></g>
+        <g class="bed-marker" data-status="warn"><rect x="740" y="135" width="110" height="68" rx="8"/><text class="bn" x="750" y="153">床 06</text><text class="nm" x="750" y="173">李○德</text><text class="st" x="750" y="190">待收</text><circle class="led" cx="835" cy="148" r="6"/></g>
+
+        <!-- 第二排床 07-12 -->
+        <g class="bed-marker" data-status="ok"><rect x="50" y="218" width="110" height="68" rx="8"/><text class="bn" x="60" y="236">床 07</text><text class="nm" x="60" y="256">黃○雯</text><text class="st" x="60" y="273">✓ 08:30</text><circle class="led" cx="145" cy="231" r="6"/></g>
+        <g class="bed-marker" data-status="warn"><rect x="175" y="218" width="110" height="68" rx="8"/><text class="bn" x="185" y="236">床 08</text><text class="nm" x="185" y="256">吳○翰</text><text class="st" x="185" y="273">待收</text><circle class="led" cx="270" cy="231" r="6"/></g>
+        <g class="bed-marker" data-status="ok"><rect x="300" y="218" width="110" height="68" rx="8"/><text class="bn" x="310" y="236">床 09</text><text class="nm" x="310" y="256">蔡○玲</text><text class="st" x="310" y="273">✓ 08:35</text><circle class="led" cx="395" cy="231" r="6"/></g>
+        <g class="bed-marker" data-status="empty"><rect x="490" y="218" width="110" height="68" rx="8"/><text class="bn" x="500" y="236">床 10</text><text class="nm" x="500" y="256">— 空 —</text><text class="st" x="500" y="273">清潔中</text><circle class="led" cx="585" cy="231" r="6"/></g>
+        <g class="bed-marker" data-status="warn"><rect x="615" y="218" width="110" height="68" rx="8"/><text class="bn" x="625" y="236">床 11</text><text class="nm" x="625" y="256">周○宏</text><text class="st" x="625" y="273">待收</text><circle class="led" cx="710" cy="231" r="6"/></g>
+        <g class="bed-marker" data-status="empty"><rect x="740" y="218" width="110" height="68" rx="8"/><text class="bn" x="750" y="236">床 12</text><text class="nm" x="750" y="256">— 空 —</text><text class="st" x="750" y="273">下一位 09:15</text><circle class="led" cx="835" cy="231" r="6"/></g>
+
+        <!-- 走廊 -->
+        <rect x="40" y="305" width="820" height="50" fill="rgba(167,139,250,0.06)" stroke="#243066" stroke-dasharray="4 4"/>
+        <text x="450" y="335" text-anchor="middle" fill="#8c97c2" font-size="12" font-family="Noto Sans TC">走　　廊</text>
+
+        <!-- 第三排床 13-18 -->
+        <g class="bed-marker" data-status="ok"><rect x="50" y="375" width="110" height="68" rx="8"/><text class="bn" x="60" y="393">床 13</text><text class="nm" x="60" y="413">許○芬</text><text class="st" x="60" y="430">✓ 08:40</text><circle class="led" cx="145" cy="388" r="6"/></g>
+        <g class="bed-marker" data-status="warn"><rect x="175" y="375" width="110" height="68" rx="8"/><text class="bn" x="185" y="393">床 14</text><text class="nm" x="185" y="413">楊○宏</text><text class="st" x="185" y="430">待收</text><circle class="led" cx="270" cy="388" r="6"/></g>
+        <g class="bed-marker" data-status="info"><rect x="300" y="375" width="110" height="68" rx="8"/><text class="bn" x="310" y="393">床 15</text><text class="nm" x="310" y="413">劉○仁</text><text class="st" x="310" y="430">已送檢 08:20</text><circle class="led" cx="395" cy="388" r="6"/></g>
+        <g class="bed-marker" data-status="warn"><rect x="490" y="375" width="110" height="68" rx="8"/><text class="bn" x="500" y="393">床 16</text><text class="nm" x="500" y="413">鄭○華</text><text class="st" x="500" y="430">待收</text><circle class="led" cx="585" cy="388" r="6"/></g>
+        <g class="bed-marker" data-status="empty"><rect x="615" y="375" width="110" height="68" rx="8"/><text class="bn" x="625" y="393">床 17</text><text class="nm" x="625" y="413">— 空 —</text><text class="st" x="625" y="430">下一位 09:30</text><circle class="led" cx="710" cy="388" r="6"/></g>
+        <g class="bed-marker" data-status="ok"><rect x="740" y="375" width="110" height="68" rx="8"/><text class="bn" x="750" y="393">床 18</text><text class="nm" x="750" y="413">郭○倫</text><text class="st" x="750" y="430">✓ 08:50</text><circle class="led" cx="835" cy="388" r="6"/></g>
+
+        <!-- 第四排床 19-24 -->
+        <g class="bed-marker" data-status="empty"><rect x="50" y="458" width="110" height="68" rx="8"/><text class="bn" x="60" y="476">床 19</text><text class="nm" x="60" y="496">— 空 —</text><text class="st" x="60" y="513">清潔中</text><circle class="led" cx="145" cy="471" r="6"/></g>
+        <g class="bed-marker" data-status="bad"><rect x="175" y="458" width="110" height="68" rx="8"/><text class="bn" x="185" y="476">床 20</text><text class="nm" x="185" y="496">趙○霖</text><text class="st" x="185" y="513">超時 22 分</text><circle class="led" cx="270" cy="471" r="6"/></g>
+        <g class="bed-marker" data-status="warn"><rect x="300" y="458" width="110" height="68" rx="8"/><text class="bn" x="310" y="476">床 21</text><text class="nm" x="310" y="496">何○晴</text><text class="st" x="310" y="513">待收</text><circle class="led" cx="395" cy="471" r="6"/></g>
+        <g class="bed-marker" data-status="ok"><rect x="490" y="458" width="110" height="68" rx="8"/><text class="bn" x="500" y="476">床 22</text><text class="nm" x="500" y="496">高○清</text><text class="st" x="500" y="513">✓ 09:05</text><circle class="led" cx="585" cy="471" r="6"/></g>
+        <g class="bed-marker" data-status="empty"><rect x="615" y="458" width="110" height="68" rx="8"/><text class="bn" x="625" y="476">床 23</text><text class="nm" x="625" y="496">— 空 —</text><text class="st" x="625" y="513">下一位 09:45</text><circle class="led" cx="710" cy="471" r="6"/></g>
+        <g class="bed-marker" data-status="info"><rect x="740" y="458" width="110" height="68" rx="8"/><text class="bn" x="750" y="476">床 24</text><text class="nm" x="750" y="496">江○翔</text><text class="st" x="750" y="513">已送檢 09:10</text><circle class="led" cx="835" cy="471" r="6"/></g>
+
+        <!-- 出入口 -->
+        <rect x="420" y="685" width="60" height="10" fill="#22d3ee" opacity="0.6"/>
+        <text x="450" y="678" text-anchor="middle" fill="#8c97c2" font-size="10" font-family="Noto Sans TC">主入口</text>
+
+      </svg>
+    </div>
+
+    <div class="urine-grid" style="grid-template-columns:repeat(4,1fr);margin-top:18px">
+      <div class="urine-card uc-info"><div class="num">18</div><div class="desc">已送檢</div></div>
+      <div class="urine-card uc-ok"><div class="num">6</div><div class="desc">已採檢 (待送檢)</div></div>
+      <div class="urine-card uc-warn"><div class="num">11</div><div class="desc">待收 (時間內)</div></div>
+      <div class="urine-card uc-bad"><div class="num">3</div><div class="desc">超時未收</div></div>
+    </div>
+
+    <h2 style="margin-top:24px">明細</h2>
+    <table>
+      <tr><th>床號</th><th>姓名</th><th>檢體編號</th><th>採檢時間</th><th>狀態</th><th>逾時</th></tr>
+      <tr><td>03</td><td>王○強</td><td class="code">U2026052703</td><td>07:50</td><td><span class="pill bad">超時</span></td><td>35 分</td></tr>
+      <tr><td>02</td><td>林○美</td><td class="code">U2026052702</td><td>08:05</td><td><span class="pill warn">待收</span></td><td>—</td></tr>
+      <tr><td>06</td><td>李○德</td><td class="code">U2026052706</td><td>08:10</td><td><span class="pill warn">待收</span></td><td>—</td></tr>
+      <tr><td>01</td><td>陳○華</td><td class="code">U2026052701</td><td>07:45</td><td><span class="pill ok">已採檢</span></td><td>—</td></tr>
+      <tr><td>04</td><td>張○芳</td><td class="code">U2026052704</td><td>08:00</td><td><span class="pill info">已送檢</span></td><td>—</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 檢查 -->
+<section class="tab-page" id="tab-exam">
+  <div class="panel">
+    <h2>
+      檢查進度總覽
+      <span class="legend">
+        <span><span class="dot" style="background:var(--ok)"></span>完成</span>
+        <span><span class="dot" style="background:var(--warn)"></span>進行中</span>
+        <span><span class="dot" style="background:#475569"></span>未做</span>
+        <span><span class="dot" style="background:var(--bad)"></span>異常</span>
+      </span>
+    </h2>
+
+    <div class="kpis" style="grid-template-columns:repeat(5,1fr);margin-bottom:18px">
+      <div class="kpi"><div class="label">超音波</div><div class="val">15<small>/ 38</small></div><div class="progress" style="margin-top:8px"><div style="width:39%"></div></div></div>
+      <div class="kpi"><div class="label">心電圖</div><div class="val">31<small>/ 38</small></div><div class="progress" style="margin-top:8px"><div style="width:82%"></div></div></div>
+      <div class="kpi"><div class="label">X 光</div><div class="val">22<small>/ 38</small></div><div class="progress" style="margin-top:8px"><div style="width:58%"></div></div></div>
+      <div class="kpi"><div class="label">MRI</div><div class="val">6<small>/ 14</small></div><div class="progress" style="margin-top:8px"><div style="width:43%"></div></div></div>
+      <div class="kpi"><div class="label">CT</div><div class="val">9<small>/ 18</small></div><div class="progress" style="margin-top:8px"><div style="width:50%"></div></div></div>
+    </div>
+
+    <h2 style="margin-top:14px">個別檢查狀態</h2>
+    <table class="exam-table">
+      <tr>
+        <th>床號</th><th>姓名</th>
+        <th>尿液</th><th>抽血</th><th>超音波</th><th>心電圖</th><th>X光</th><th>MRI</th><th>CT</th><th>骨密</th><th>肺功能</th><th>眼科</th><th>聽力</th><th>胃鏡</th><th>腸鏡</th>
+        <th>完成度</th>
+      </tr>
+      <tr><td>01</td><td>陳○華</td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell muted">—</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td>
+        <td><span class="cell muted">—</span></td><td><span class="cell muted">—</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:75%"></div></div></td>
+      </tr>
+      <tr><td>02</td><td>林○美</td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell ok">✓</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell muted">—</span></td><td><span class="cell muted">—</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell muted">—</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:45%"></div></div></td>
+      </tr>
+      <tr><td>03</td><td>王○強</td>
+        <td><span class="cell bad">!</span></td><td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td>
+        <td><span class="cell bad">!</span></td><td><span class="cell ok">✓</span></td><td><span class="cell empty">·</span></td><td><span class="cell warn">⋯</span></td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:50%"></div></div></td>
+      </tr>
+      <tr><td>04</td><td>張○芳</td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell muted">—</span></td><td><span class="cell muted">—</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td>
+        <td><span class="cell muted">—</span></td><td><span class="cell muted">—</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:100%"></div></div></td>
+      </tr>
+      <tr><td>06</td><td>李○德</td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell ok">✓</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td><td><span class="cell muted">—</span></td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:40%"></div></div></td>
+      </tr>
+      <tr><td>07</td><td>黃○雯</td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell muted">—</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell ok">✓</span></td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:85%"></div></div></td>
+      </tr>
+      <tr><td>08</td><td>吳○翰</td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td><td><span class="cell muted">—</span></td><td><span class="cell muted">—</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:15%"></div></div></td>
+      </tr>
+      <tr><td>09</td><td>蔡○玲</td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell ok">✓</span></td><td><span class="cell muted">—</span></td><td><span class="cell ok">✓</span></td>
+        <td><span class="cell ok">✓</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell ok">✓</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell muted">—</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:75%"></div></div></td>
+      </tr>
+      <tr><td>11</td><td>周○宏</td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell ok">✓</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td><td><span class="cell muted">—</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td><td><span class="cell warn">⋯</span></td><td><span class="cell empty">·</span></td>
+        <td><span class="cell empty">·</span></td><td><span class="cell empty">·</span></td>
+        <td><div class="progress" style="width:80px"><div style="width:25%"></div></div></td>
+      </tr>
+    </table>
+
+    <h2 style="margin-top:24px">檢體追蹤 — 採檢 → 送檢 → 收檢</h2>
+    <table>
+      <tr><th>檢體編號</th><th>姓名</th><th>類型</th><th>採檢</th><th>送檢</th><th>收檢</th><th>狀態</th></tr>
+      <tr>
+        <td class="code">U2026052701</td><td>陳○華</td><td>尿液</td>
+        <td><span class="ts done">07:45 ✓</span></td>
+        <td><span class="ts done">08:10 ✓</span></td>
+        <td><span class="ts done">08:32 ✓</span></td>
+        <td><span class="pill ok">完成</span></td>
+      </tr>
+      <tr>
+        <td class="code">U2026052702</td><td>林○美</td><td>尿液</td>
+        <td><span class="ts done">08:05 ✓</span></td>
+        <td><span class="ts pending">未送檢</span></td>
+        <td><span class="ts pending">—</span></td>
+        <td><span class="pill warn">待送檢</span></td>
+      </tr>
+      <tr>
+        <td class="code">U2026052703</td><td>王○強</td><td>尿液</td>
+        <td><span class="ts done">07:50 ✓</span></td>
+        <td><span class="ts pending">未送檢</span></td>
+        <td><span class="ts pending">—</span></td>
+        <td><span class="pill bad">超時 35 分</span></td>
+      </tr>
+      <tr>
+        <td class="code">B2026052701</td><td>陳○華</td><td>血液</td>
+        <td><span class="ts done">07:48 ✓</span></td>
+        <td><span class="ts done">08:15 ✓</span></td>
+        <td><span class="ts done">08:40 ✓</span></td>
+        <td><span class="pill ok">完成</span></td>
+      </tr>
+      <tr>
+        <td class="code">B2026052702</td><td>林○美</td><td>血液</td>
+        <td><span class="ts done">08:08 ✓</span></td>
+        <td><span class="ts done">08:30 ✓</span></td>
+        <td><span class="ts pending">—</span></td>
+        <td><span class="pill info">送檢中</span></td>
+      </tr>
+      <tr>
+        <td class="code">U2026052704</td><td>張○芳</td><td>尿液</td>
+        <td><span class="ts done">08:00 ✓</span></td>
+        <td><span class="ts done">08:20 ✓</span></td>
+        <td><span class="ts done">08:45 ✓</span></td>
+        <td><span class="pill ok">完成</span></td>
+      </tr>
+    </table>
+  </div>
+</section>
+
+<!-- 醫師講解報告 -->
+<section class="tab-page" id="tab-report">
+  <div class="panel">
+    <h2>
+      醫師講解報告
+      <span class="legend">
+        <span><span class="dot" style="background:var(--ok)"></span>已講解</span>
+        <span><span class="dot" style="background:var(--warn)"></span>講解中</span>
+        <span><span class="dot" style="background:var(--info)"></span>待講解</span>
+        <span><span class="dot" style="background:#475569"></span>報告未齊</span>
+      </span>
+    </h2>
+
+    <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:18px">
+      <div class="kpi"><div class="label">已講解</div><div class="val">8<small>/ 38</small></div></div>
+      <div class="kpi"><div class="label">講解中</div><div class="val">2</div></div>
+      <div class="kpi"><div class="label">待講解 (報告齊)</div><div class="val">11</div></div>
+      <div class="kpi"><div class="label">報告未齊</div><div class="val">17</div></div>
+    </div>
+
+    <h2 style="margin-top:14px">講解候診 / 進行中</h2>
+    <table>
+      <tr><th>順序</th><th>病歷號</th><th>姓名</th><th>方案</th><th>主治醫師</th><th>報告完成</th><th>狀態</th><th>等候時間</th></tr>
+      <tr><td>—</td><td class="code">A1234570</td><td>張○芳</td><td>標準</td><td>林志明 醫師</td><td><div class="progress" style="width:80px"><div style="width:100%"></div></div></td><td><span class="pill warn">講解中 · 第 3 診</span></td><td>—</td></tr>
+      <tr><td>—</td><td class="code">A1234567</td><td>陳○華</td><td>豪華</td><td>王俊宏 醫師</td><td><div class="progress" style="width:80px"><div style="width:100%"></div></div></td><td><span class="pill warn">講解中 · 第 1 診</span></td><td>—</td></tr>
+      <tr><td>1</td><td class="code">A1234571</td><td>李○德</td><td>標準</td><td>林志明 醫師</td><td><div class="progress" style="width:80px"><div style="width:100%"></div></div></td><td><span class="pill info">待講解</span></td><td>12 分</td></tr>
+      <tr><td>2</td><td class="code">A1234572</td><td>黃○雯</td><td>豪華</td><td>王俊宏 醫師</td><td><div class="progress" style="width:80px"><div style="width:100%"></div></div></td><td><span class="pill info">待講解</span></td><td>8 分</td></tr>
+      <tr><td>3</td><td class="code">A1234573</td><td>蔡○玲</td><td>標準</td><td>林志明 醫師</td><td><div class="progress" style="width:80px"><div style="width:100%"></div></div></td><td><span class="pill info">待講解</span></td><td>5 分</td></tr>
+      <tr><td>4</td><td class="code">A1234574</td><td>周○宏</td><td>標準</td><td>陳惠美 醫師</td><td><div class="progress" style="width:80px"><div style="width:100%"></div></div></td><td><span class="pill info">待講解</span></td><td>3 分</td></tr>
+    </table>
+
+    <h2 style="margin-top:24px">報告未齊 (等待中)</h2>
+    <table>
+      <tr><th>病歷號</th><th>姓名</th><th>缺項目</th><th>預計完成</th></tr>
+      <tr><td class="code">A1234568</td><td>林○美</td><td>超音波、X光</td><td>10:30</td></tr>
+      <tr><td class="code">A1234569</td><td>王○強</td><td>心電圖 (異常需重做)、CT、超音波</td><td>11:00</td></tr>
+      <tr><td class="code">A1234575</td><td>吳○翰</td><td>抽血、超音波、心電圖、X光、CT、骨密、肺功能、眼科、聽力、胃鏡、腸鏡</td><td>—</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 健檢名單 -->
+<section class="tab-page" id="tab-list">
+  <div class="panel">
+    <h2>本日健檢名單</h2>
+    <table>
+      <tr><th>序號</th><th>病歷號</th><th>姓名</th><th>性別/年齡</th><th>方案</th><th>到院時間</th><th>床位</th><th>報到</th><th>進度</th></tr>
+      <tr><td>1</td><td class="code">A1234567</td><td>陳○華</td><td>女 / 52</td><td>豪華健檢</td><td>07:30</td><td>01</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:75%"></div></div></td></tr>
+      <tr><td>2</td><td class="code">A1234568</td><td>林○美</td><td>女 / 48</td><td>標準健檢</td><td>07:35</td><td>02</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:45%"></div></div></td></tr>
+      <tr><td>3</td><td class="code">A1234569</td><td>王○強</td><td>男 / 60</td><td>豪華健檢</td><td>07:40</td><td>03</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:50%"></div></div></td></tr>
+      <tr><td>4</td><td class="code">A1234570</td><td>張○芳</td><td>女 / 55</td><td>標準健檢</td><td>07:45</td><td>04</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:100%"></div></div></td></tr>
+      <tr><td>5</td><td class="code">A1234571</td><td>李○德</td><td>男 / 58</td><td>標準健檢</td><td>07:55</td><td>06</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:40%"></div></div></td></tr>
+      <tr><td>6</td><td class="code">A1234572</td><td>黃○雯</td><td>女 / 46</td><td>豪華健檢</td><td>08:05</td><td>07</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:85%"></div></div></td></tr>
+      <tr><td>7</td><td class="code">A1234573</td><td>吳○翰</td><td>男 / 50</td><td>標準健檢</td><td>08:10</td><td>08</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:15%"></div></div></td></tr>
+      <tr><td>8</td><td class="code">A1234574</td><td>蔡○玲</td><td>女 / 49</td><td>豪華健檢</td><td>08:15</td><td>09</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:75%"></div></div></td></tr>
+      <tr><td>9</td><td class="code">A1234575</td><td>周○宏</td><td>男 / 54</td><td>標準健檢</td><td>08:20</td><td>11</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:25%"></div></div></td></tr>
+      <tr><td>10</td><td class="code">A1234576</td><td>許○芬</td><td>女 / 47</td><td>標準健檢</td><td>08:25</td><td>13</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:55%"></div></div></td></tr>
+      <tr><td>11</td><td class="code">A1234577</td><td>楊○宏</td><td>男 / 56</td><td>標準健檢</td><td>08:30</td><td>14</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:30%"></div></div></td></tr>
+      <tr><td>12</td><td class="code">A1234578</td><td>劉○仁</td><td>男 / 51</td><td>豪華健檢</td><td>08:35</td><td>15</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:100%"></div></div></td></tr>
+      <tr><td>13</td><td class="code">A1234579</td><td>鄭○華</td><td>女 / 53</td><td>標準健檢</td><td>08:40</td><td>16</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:35%"></div></div></td></tr>
+      <tr><td>14</td><td class="code">A1234580</td><td>郭○倫</td><td>男 / 57</td><td>豪華健檢</td><td>08:45</td><td>18</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:65%"></div></div></td></tr>
+      <tr><td>15</td><td class="code">A1234581</td><td>趙○霖</td><td>男 / 62</td><td>標準健檢</td><td>08:50</td><td>20</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:40%"></div></div></td></tr>
+      <tr><td>16</td><td class="code">A1234582</td><td>何○晴</td><td>女 / 45</td><td>標準健檢</td><td>08:55</td><td>21</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:15%"></div></div></td></tr>
+      <tr><td>17</td><td class="code">A1234583</td><td>高○清</td><td>女 / 51</td><td>豪華健檢</td><td>09:00</td><td>22</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:70%"></div></div></td></tr>
+      <tr><td>18</td><td class="code">A1234584</td><td>江○翔</td><td>男 / 59</td><td>標準健檢</td><td>09:05</td><td>24</td><td><span class="pill ok">已報到</span></td><td><div class="progress"><div style="width:50%"></div></div></td></tr>
+      <tr><td>19</td><td class="code">A1234585</td><td>廖○芬</td><td>女 / 44</td><td>標準健檢</td><td>09:30</td><td>17</td><td><span class="pill info">未到</span></td><td><div class="progress"><div style="width:0%"></div></div></td></tr>
+      <tr><td>20</td><td class="code">A1234586</td><td>朱○倫</td><td>男 / 53</td><td>豪華健檢</td><td>09:45</td><td>05</td><td><span class="pill info">未到</span></td><td><div class="progress"><div style="width:0%"></div></div></td></tr>
+      <tr><td>21</td><td class="code">A1234587</td><td>方○雯</td><td>女 / 48</td><td>標準健檢</td><td>09:50</td><td>10</td><td><span class="pill info">未到</span></td><td><div class="progress"><div style="width:0%"></div></div></td></tr>
+      <tr><td>22</td><td class="code">A1234588</td><td>潘○宏</td><td>男 / 55</td><td>標準健檢</td><td>10:00</td><td>19</td><td><span class="pill info">未到</span></td><td><div class="progress"><div style="width:0%"></div></div></td></tr>
+      <tr><td>23</td><td class="code">A1234589</td><td>湯○德</td><td>男 / 61</td><td>豪華健檢</td><td>10:15</td><td>23</td><td><span class="pill info">未到</span></td><td><div class="progress"><div style="width:0%"></div></div></td></tr>
+      <tr><td>24</td><td class="code">A1234590</td><td>謝○娟</td><td>女 / 50</td><td>標準健檢</td><td>08:00</td><td>—</td><td><span class="pill bad">取消</span></td><td><div class="progress"><div style="width:0%"></div></div></td></tr>
+    </table>
+  </div>
+</section>
+
+</main>
+
+<div class="modal-backdrop" id="bedModal" onclick="if(event.target===this)closeBed()">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="m-title">床 01 · 陳○華</h3>
+        <div class="sub" id="m-sub">A1234567 · 女 / 52 · 豪華健檢</div>
+      </div>
+      <button class="close-btn" onclick="closeBed()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-grid">
+        <div class="item"><div class="k">到院時間</div><div class="v" id="m-arrive">07:30</div></div>
+        <div class="item"><div class="k">主治醫師</div><div class="v" id="m-doc">王俊宏 醫師</div></div>
+        <div class="item"><div class="k">尿管狀態</div><div class="v" id="m-urine">已採檢 07:45</div></div>
+        <div class="item"><div class="k">目前位置</div><div class="v" id="m-loc">超音波室</div></div>
+        <div class="item"><div class="k">進行中</div><div class="v" id="m-now" style="color:#22d3ee">超音波</div></div>
+        <div class="item"><div class="k">完成度</div><div class="v" id="m-prog">5 / 8 (63%)</div></div>
+      </div>
+
+      <div class="modal-section">
+        <h4>檢查時程</h4>
+        <div class="exam-timeline" id="m-timeline"></div>
+      </div>
+
+      <div class="modal-section">
+        <h4>備註</h4>
+        <div class="notes" id="m-notes">無</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function goTab(name,e){
+  e.preventDefault();
+  document.querySelectorAll('.tab-page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.querySelectorAll('nav a').forEach(a=>a.classList.remove('active'));
+  e.target.classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+const BEDS = {
+  '01': {n:'陳○華',id:'A1234567',sex:'女',age:52,plan:'豪華健檢',arrive:'07:30',doc:'王俊宏 醫師',urine:'已採檢 07:45',loc:'超音波室',now:'超音波',prog:'5 / 8 (63%)',
+    timeline:[
+      {l:'報到',t:'07:30',s:'done'},{l:'尿液採檢',t:'07:45',s:'done'},{l:'抽血',t:'07:50',s:'done'},
+      {l:'X 光',t:'08:05',s:'done'},{l:'心電圖',t:'08:18',s:'done'},
+      {l:'超音波',t:'08:35 ~',s:'doing'},{l:'MRI',t:'預約 09:00',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}
+    ],notes:'有高血壓病史,服用降壓藥中'},
+  '02': {n:'林○美',id:'A1234568',sex:'女',age:48,plan:'標準健檢',arrive:'07:35',doc:'林志明 醫師',urine:'待收',loc:'X 光室',now:'X 光',prog:'3 / 7 (43%)',
+    timeline:[{l:'報到',t:'07:35',s:'done'},{l:'抽血',t:'07:50',s:'done'},{l:'尿液採檢',t:'08:05',s:'doing',tag:'待收'},{l:'X 光',t:'08:20 ~',s:'doing'},{l:'心電圖',t:'—',s:'pending'},{l:'超音波',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:'空腹 8 小時 OK'},
+  '03': {n:'王○強',id:'A1234569',sex:'男',age:60,plan:'豪華健檢',arrive:'07:40',doc:'王俊宏 醫師',urine:'超時 35 分',loc:'心電圖室',now:'心電圖 (重做)',prog:'4 / 9 (44%)',
+    timeline:[{l:'報到',t:'07:40',s:'done'},{l:'尿液採檢',t:'07:50',s:'bad',tag:'超時'},{l:'抽血',t:'08:00',s:'done'},{l:'X 光',t:'08:15',s:'done'},{l:'心電圖',t:'08:25',s:'bad',tag:'異常 → 重做'},{l:'心電圖 (重做)',t:'08:50 ~',s:'doing'},{l:'CT',t:'—',s:'pending'},{l:'超音波',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:'⚠ 心電圖 ST 段異常,主治醫師已安排重做並追加 CT'},
+  '04': {n:'張○芳',id:'A1234570',sex:'女',age:55,plan:'標準健檢',arrive:'07:45',doc:'林志明 醫師',urine:'已送檢 08:00',loc:'候診 (待講解)',now:'已全部完成',prog:'7 / 7 (100%)',
+    timeline:[{l:'報到',t:'07:45',s:'done'},{l:'尿液採檢',t:'08:00',s:'done'},{l:'抽血',t:'08:08',s:'done'},{l:'X 光',t:'08:20',s:'done'},{l:'心電圖',t:'08:32',s:'done'},{l:'超音波',t:'08:50',s:'done'},{l:'醫師講解',t:'09:10 ~',s:'doing',tag:'第 3 診'}],notes:'檢查全部完成,等待醫師講解中'},
+  '05': {n:'— 空 —',id:'',plan:'',arrive:'',doc:'',urine:'',loc:'',now:'空床',prog:'—',timeline:[{l:'下一位 09:00 劉○仁',t:'',s:'pending'}],notes:'已清潔完畢'},
+  '06': {n:'李○德',id:'A1234571',sex:'男',age:58,plan:'標準健檢',arrive:'07:55',doc:'林志明 醫師',urine:'待收',loc:'心電圖室',now:'心電圖',prog:'2 / 7 (29%)',
+    timeline:[{l:'報到',t:'07:55',s:'done'},{l:'尿液採檢',t:'08:10',s:'doing',tag:'待收'},{l:'心電圖',t:'08:25 ~',s:'doing'},{l:'抽血',t:'—',s:'pending'},{l:'X 光',t:'—',s:'pending'},{l:'超音波',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '07': {n:'黃○雯',id:'A1234572',sex:'女',age:46,plan:'豪華健檢',arrive:'08:05',doc:'王俊宏 醫師',urine:'已採檢 08:30',loc:'胃鏡室',now:'胃鏡',prog:'7 / 9 (78%)',
+    timeline:[{l:'報到',t:'08:05',s:'done'},{l:'尿液採檢',t:'08:30',s:'done'},{l:'抽血',t:'08:35',s:'done'},{l:'X 光',t:'08:42',s:'done'},{l:'心電圖',t:'08:50',s:'done'},{l:'超音波',t:'09:05',s:'done'},{l:'MRI',t:'09:25',s:'done'},{l:'胃鏡',t:'09:50 ~',s:'doing'},{l:'腸鏡',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:'已服麻醉前藥物'},
+  '08': {n:'吳○翰',id:'A1234573',sex:'男',age:50,plan:'標準健檢',arrive:'08:10',doc:'陳惠美 醫師',urine:'待收',loc:'抽血區',now:'抽血',prog:'0 / 7 (0%)',
+    timeline:[{l:'報到',t:'08:10',s:'done'},{l:'抽血',t:'08:25 ~',s:'doing'},{l:'尿液採檢',t:'—',s:'doing',tag:'待收'},{l:'X 光',t:'—',s:'pending'},{l:'心電圖',t:'—',s:'pending'},{l:'超音波',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:'剛報到,流程剛開始'},
+  '09': {n:'蔡○玲',id:'A1234574',sex:'女',age:49,plan:'豪華健檢',arrive:'08:15',doc:'林志明 醫師',urine:'已採檢 08:35',loc:'CT 室',now:'CT',prog:'5 / 8 (63%)',
+    timeline:[{l:'報到',t:'08:15',s:'done'},{l:'尿液採檢',t:'08:35',s:'done'},{l:'抽血',t:'08:40',s:'done'},{l:'X 光',t:'08:55',s:'done'},{l:'心電圖',t:'09:08',s:'done'},{l:'CT',t:'09:30 ~',s:'doing'},{l:'超音波',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '10': {n:'— 待清床 —',id:'',plan:'',arrive:'',doc:'',urine:'',loc:'',now:'待清床',prog:'—',timeline:[{l:'前位 08:50 離開',t:'',s:'done'},{l:'清潔人員派遣中',t:'',s:'doing'}],notes:'⚠ 待清潔'},
+  '11': {n:'周○宏',id:'A1234575',sex:'男',age:54,plan:'標準健檢',arrive:'08:20',doc:'陳惠美 醫師',urine:'待收',loc:'心電圖室',now:'心電圖',prog:'1 / 7 (14%)',
+    timeline:[{l:'報到',t:'08:20',s:'done'},{l:'抽血',t:'08:30',s:'done'},{l:'尿液採檢',t:'—',s:'doing',tag:'待收'},{l:'心電圖',t:'08:50 ~',s:'doing'},{l:'X 光',t:'—',s:'pending'},{l:'超音波',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '12': {n:'— 空 —',id:'',plan:'',arrive:'',doc:'',urine:'',loc:'',now:'空床',prog:'—',timeline:[{l:'下一位 09:15 鄭○華',t:'',s:'pending'}],notes:'已清潔完畢'},
+  '13': {n:'許○芬',id:'A1234576',sex:'女',age:47,plan:'標準健檢',arrive:'08:25',doc:'林志明 醫師',urine:'已採檢 08:40',loc:'超音波室',now:'超音波',prog:'4 / 8 (50%)',
+    timeline:[{l:'報到',t:'08:25',s:'done'},{l:'尿液採檢',t:'08:40',s:'done'},{l:'抽血',t:'08:45',s:'done'},{l:'X 光',t:'09:00',s:'done'},{l:'超音波',t:'09:15 ~',s:'doing'},{l:'心電圖',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '14': {n:'楊○宏',id:'A1234577',sex:'男',age:56,plan:'標準健檢',arrive:'08:30',doc:'陳惠美 醫師',urine:'待收',loc:'X 光室',now:'X 光',prog:'2 / 7 (29%)',
+    timeline:[{l:'報到',t:'08:30',s:'done'},{l:'抽血',t:'08:40',s:'done'},{l:'尿液採檢',t:'—',s:'doing',tag:'待收'},{l:'X 光',t:'09:00 ~',s:'doing'},{l:'超音波',t:'—',s:'pending'},{l:'心電圖',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '15': {n:'劉○仁',id:'A1234578',sex:'男',age:51,plan:'豪華健檢',arrive:'08:35',doc:'王俊宏 醫師',urine:'已送檢 08:50',loc:'候診 (待講解)',now:'已全部完成',prog:'8 / 8 (100%)',
+    timeline:[{l:'報到',t:'08:35',s:'done'},{l:'尿液採檢',t:'08:50',s:'done'},{l:'抽血',t:'08:55',s:'done'},{l:'心電圖',t:'09:08',s:'done'},{l:'X 光',t:'09:18',s:'done'},{l:'超音波',t:'09:30',s:'done'},{l:'CT',t:'09:50',s:'done'},{l:'醫師講解',t:'—',s:'pending',tag:'排隊中'}],notes:'檢查全部完成,等待講解 (排第 1 位)'},
+  '16': {n:'鄭○華',id:'A1234579',sex:'女',age:53,plan:'標準健檢',arrive:'08:40',doc:'林志明 醫師',urine:'待收',loc:'心電圖室',now:'心電圖',prog:'3 / 9 (33%)',
+    timeline:[{l:'報到',t:'08:40',s:'done'},{l:'抽血',t:'08:50',s:'done'},{l:'X 光',t:'09:00',s:'done'},{l:'尿液採檢',t:'—',s:'doing',tag:'待收'},{l:'心電圖',t:'09:15 ~',s:'doing'},{l:'超音波',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '17': {n:'— 空 —',id:'',plan:'',arrive:'',doc:'',urine:'',loc:'',now:'空床',prog:'—',timeline:[{l:'下一位 09:30 廖○芬',t:'',s:'pending'}],notes:'已清潔完畢'},
+  '18': {n:'郭○倫',id:'A1234580',sex:'男',age:57,plan:'豪華健檢',arrive:'08:45',doc:'王俊宏 醫師',urine:'已採檢 08:50',loc:'MRI 室',now:'MRI',prog:'6 / 9 (67%)',
+    timeline:[{l:'報到',t:'08:45',s:'done'},{l:'尿液採檢',t:'08:50',s:'done'},{l:'抽血',t:'08:55',s:'done'},{l:'X 光',t:'09:05',s:'done'},{l:'心電圖',t:'09:18',s:'done'},{l:'超音波',t:'09:35',s:'done'},{l:'MRI',t:'10:00 ~',s:'doing'},{l:'骨密',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '19': {n:'— 待清床 —',id:'',plan:'',arrive:'',doc:'',urine:'',loc:'',now:'待清床',prog:'—',timeline:[{l:'前位 08:55 離開',t:'',s:'done'},{l:'清潔人員派遣中',t:'',s:'doing'}],notes:'⚠ 待清潔'},
+  '20': {n:'趙○霖',id:'A1234581',sex:'男',age:62,plan:'標準健檢',arrive:'08:50',doc:'王俊宏 醫師',urine:'超時 22 分',loc:'超音波室',now:'超音波',prog:'3 / 8 (38%)',
+    timeline:[{l:'報到',t:'08:50',s:'done'},{l:'抽血',t:'09:00',s:'done'},{l:'X 光',t:'09:10',s:'done'},{l:'尿液採檢',t:'09:00',s:'bad',tag:'超時'},{l:'超音波',t:'09:20 ~',s:'doing'},{l:'心電圖',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:'⚠ 尿管超時,請護理站催收'},
+  '21': {n:'何○晴',id:'A1234582',sex:'女',age:45,plan:'標準健檢',arrive:'08:55',doc:'陳惠美 醫師',urine:'待收',loc:'抽血區',now:'抽血',prog:'1 / 7 (14%)',
+    timeline:[{l:'報到',t:'08:55',s:'done'},{l:'抽血',t:'09:05 ~',s:'doing'},{l:'尿液採檢',t:'—',s:'doing',tag:'待收'},{l:'X 光',t:'—',s:'pending'},{l:'心電圖',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '22': {n:'高○清',id:'A1234583',sex:'女',age:51,plan:'豪華健檢',arrive:'09:00',doc:'王俊宏 醫師',urine:'已採檢 09:05',loc:'眼科',now:'眼科',prog:'6 / 8 (75%)',
+    timeline:[{l:'報到',t:'09:00',s:'done'},{l:'尿液採檢',t:'09:05',s:'done'},{l:'抽血',t:'09:10',s:'done'},{l:'X 光',t:'09:20',s:'done'},{l:'心電圖',t:'09:30',s:'done'},{l:'超音波',t:'09:45',s:'done'},{l:'眼科',t:'10:00 ~',s:'doing'},{l:'聽力',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''},
+  '23': {n:'— 空 —',id:'',plan:'',arrive:'',doc:'',urine:'',loc:'',now:'空床',prog:'—',timeline:[{l:'下一位 09:45 江○翔',t:'',s:'pending'}],notes:'已清潔完畢'},
+  '24': {n:'江○翔',id:'A1234584',sex:'男',age:59,plan:'標準健檢',arrive:'09:05',doc:'林志明 醫師',urine:'已送檢 09:10',loc:'肺功能室',now:'肺功能',prog:'5 / 9 (56%)',
+    timeline:[{l:'報到',t:'09:05',s:'done'},{l:'尿液採檢',t:'09:10',s:'done'},{l:'抽血',t:'09:15',s:'done'},{l:'X 光',t:'09:25',s:'done'},{l:'心電圖',t:'09:35',s:'done'},{l:'肺功能',t:'09:50 ~',s:'doing'},{l:'眼科',t:'—',s:'pending'},{l:'聽力',t:'—',s:'pending'},{l:'醫師講解',t:'—',s:'pending'}],notes:''}
+};
+
+function openBed(num){
+  const d = BEDS[num];
+  if(!d) return;
+  document.getElementById('m-title').textContent = `床 ${num} · ${d.n}`;
+  document.getElementById('m-sub').textContent = d.id ? `${d.id} · ${d.sex} / ${d.age} · ${d.plan}` : (d.now||'');
+  document.getElementById('m-arrive').textContent = d.arrive || '—';
+  document.getElementById('m-doc').textContent = d.doc || '—';
+  document.getElementById('m-urine').textContent = d.urine || '—';
+  document.getElementById('m-loc').textContent = d.loc || '—';
+  document.getElementById('m-now').textContent = d.now || '—';
+  document.getElementById('m-prog').textContent = d.prog || '—';
+  document.getElementById('m-notes').textContent = d.notes || '無';
+  const tl = document.getElementById('m-timeline');
+  tl.innerHTML = d.timeline.map(e =>
+    `<div class="e ${e.s}"><span class="lbl">${e.l}</span>${e.tag?`<span class="tag pill ${e.s==='bad'?'bad':e.s==='doing'?'warn':'info'}">${e.tag}</span>`:''}<span class="ti">${e.t}</span></div>`
+  ).join('');
+  document.getElementById('bedModal').classList.add('show');
+}
+function closeBed(){ document.getElementById('bedModal').classList.remove('show'); }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeBed(); });
+
+document.querySelectorAll('.bed').forEach(bed=>{
+  const num = bed.querySelector('.bedno')?.textContent.replace(/床\s*/,'').trim();
+  if(num) bed.addEventListener('click', ()=>openBed(num));
+  const done = bed.querySelector('.done');
+  if(done){
+    const m = done.textContent.match(/完成\s*(\d+)\/(\d+)/);
+    if(m){
+      const pct = Math.round(m[1]/m[2]*100);
+      const bar = document.createElement('div');
+      bar.className = 'pbar';
+      bar.innerHTML = `<div style="width:${pct}%"></div>`;
+      done.after(bar);
+      // 把長 done 字串拆成兩行
+      const rest = done.textContent.replace(/完成\s*\d+\/\d+\s*·\s*/,'');
+      done.innerHTML = `<strong style="color:var(--text)">${m[1]}/${m[2]} 完成</strong> · <span style="color:var(--dim)">${rest}</span>`;
+    }
+  }
+});
+</script>
+</body>
+</html>
